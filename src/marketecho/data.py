@@ -69,10 +69,13 @@ class YahooSource:
     def _download(self, symbol: str) -> pd.DataFrame:
         import yfinance as yf
 
-        return yf.Ticker(symbol).history(start=self.start, auto_adjust=False,
-                                         actions=False, raise_errors=True)
+        ticker = yf.Ticker(symbol)
+        raw = ticker.history(start=self.start, auto_adjust=False,
+                             actions=False, raise_errors=True)
+        raw.attrs["currency"] = (ticker.history_metadata or {}).get("currency")
+        return raw
 
-    def _fetch_one(self, symbol: str) -> pd.DataFrame:
+    def fetch_one(self, symbol: str) -> pd.DataFrame:
         error = None
         for attempt in range(self.retries):
             try:
@@ -82,12 +85,14 @@ class YahooSource:
                 dates = pd.DatetimeIndex(raw.index)
                 if dates.tz is not None:
                     dates = dates.tz_localize(None)
-                return pd.DataFrame({
+                out = pd.DataFrame({
                     "symbol": symbol, "date": dates.normalize(),
                     "close": raw["Adj Close"].to_numpy(),
                     "raw_close": raw["Close"].to_numpy(),
                     "volume": raw["Volume"].to_numpy(),
                 })
+                out.attrs["currency"] = raw.attrs.get("currency")
+                return out
             except Exception as exc:  # provider errors vary by version
                 error = exc
                 time.sleep(self.pause * 2 ** attempt)
@@ -97,7 +102,7 @@ class YahooSource:
         frames, failed = [], []
         for symbol in self.symbols:
             try:
-                frames.append(self._fetch_one(symbol))
+                frames.append(self.fetch_one(symbol))
             except SourceError as exc:
                 failed.append(str(exc))
         if failed:

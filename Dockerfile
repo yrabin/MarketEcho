@@ -10,9 +10,11 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 COPY pyproject.toml ./
 COPY src ./src
 COPY tests ./tests
+COPY config/portfolio.example.toml ./config/
 
 RUN useradd --create-home app && mkdir /data && chown app /data
 USER app
 
 ENTRYPOINT ["python", "-m"]
-CMD ["marketecho", "all"]
+EXPOSE 8080
+CMD ["marketecho", "serve", "--host", "0.0.0.0"]

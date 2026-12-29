@@ -1,0 +1,44 @@
+# Copy to config/portfolio.toml and edit. That file is ignored by git: keep it private.
+# Symbols are Yahoo symbols (Singapore names end in .SI).
+index = "VT"                     # fund to compare against
+triggers = [
+  # SYMBOL price|drawdown above|below NUMBER "note"
+  # price is in the listing currency; drawdown is % below the 1-year high
+  'D05.SI drawdown above 15 "re-read my dividend case"',
+  'GLD price below 200 "example only"',
+]
+
+[cash]
+rate_percent = 2.0               # EXAMPLE ONLY: enter a real rate you can get
+source = "example, replace me"
+date = 2026-12-29
+
+[[holding]]
+symbol = "SPY"
+name = "S&P 500 ETF"
+reason = "Example: core holding"
+kind = "etf"                     # etf, stock or reit
+amount_sgd = 10000               # optional
+
+[[holding]]
+symbol = "GLD"
+name = "Gold ETF"
+reason = "Example: hedge"
+
+[[holding]]
+symbol = "EWS"
+name = "Singapore ETF"
+reason = "Example: home market"
+
+[[holding]]
+symbol = "D05.SI"
+name = "DBS"
+reason = "Example: dividends"
+kind = "stock"
+dates = [{ date = 2027-02-10, label = "results (example date)" }]
+
+[[holding]]
+symbol = "C38U.SI"
+name = "CapitaLand Integrated Commercial Trust"
+reason = "Example: income"
+kind = "reit"

@@ -6,3 +6,4 @@ var
 **/*.egg-info
 .pytest_cache
 docs
+config/portfolio.toml

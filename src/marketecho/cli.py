@@ -1,4 +1,4 @@
-"""Command line: ingest, study, signals record, signals mature."""
+"""Command line for the stage 1 study and the stage 2 weekly check."""
 from __future__ import annotations
 
 import argparse
@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import MODEL_VERSION, data, evaluate, features, ledger, report, twins
+from . import (MODEL_VERSION, data, evaluate, features, ledger, portfolio,
+               report, serve, twins, weekly)
 from .universe import (BENCHMARK, DEMO_BENCHMARK, DEMO_UNIVERSE, FX_SYMBOL,
                        LIVE_UNIVERSE)
 
@@ -72,14 +73,25 @@ def record_signals(mode: str) -> int:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="marketecho")
-    parser.add_argument("command", choices=["ingest", "study", "record", "mature", "all"])
+    parser.add_argument("command", choices=["ingest", "study", "record", "mature", "all",
+                                            "weekly", "serve", "replay"])
     parser.add_argument("--mode", choices=["demo", "live"],
                         default=os.environ.get("MARKETECHO_MODE", "demo"))
+    parser.add_argument("--from", dest="start", default="2020-01-01")
+    parser.add_argument("--to", dest="end", default="2020-06-30")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args(argv)
     root, _, benchmark, source = settings(args.mode)
     if args.mode == "demo":
         print("DEMO MODE: synthetic data, not market data.")
     try:
+        if args.command == "serve":
+            serve.serve(args.mode, args.host, args.port)
+        if args.command == "weekly":
+            print(f"page: {weekly.run(args.mode)}")
+        if args.command == "replay":
+            print(weekly.replay(args.mode, args.start, args.end))
         if args.command in ("ingest", "all"):
             meta = data.ingest(source(), root, benchmark)
             print(f"ingested {len(meta['quality']['symbols'])} series, hash {meta['data_hash'][:16]}")
@@ -91,7 +103,7 @@ def main(argv=None) -> int:
             _, benchmark, prices, _, _ = prepare(args.mode)
             added = ledger.mature(ledger.connect(root / "ledger.sqlite"), prices, benchmark)
             print(f"added {added} outcomes")
-    except data.SourceError as exc:
+    except (data.SourceError, portfolio.ConfigError, RuntimeError) as exc:
         print(f"ERROR: {exc}")
         return 1
     return 0
