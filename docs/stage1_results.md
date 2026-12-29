@@ -26,7 +26,7 @@ October 2026. Full tables: `results/stage1_study_report.md`.
 
 ## Check on the pass rule
 On 40 simulated markets with nothing to find, the ranking rule passed 2 times (5%). This
-was run before the real study. It does not cover survivorship bias.
+was run before the real study (`tools/null_calibration.py`). It does not cover survivorship bias.
 
 ## Recommendation
 Treat the ranking as **not demonstrated** and keep it hidden. Build stage 2 (weekly change
