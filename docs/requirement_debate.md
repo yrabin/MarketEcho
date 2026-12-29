@@ -106,3 +106,20 @@ These come from the quant agent's web searches, mostly search snippets; I have n
 1. Accept study-first, with ranking hidden until it passes?
 2. Personal use only, or distribution later?
 3. Data budget: is about US$20/month acceptable?
+
+---
+
+# Stage 2 debate (after stage 1 results)
+
+| Topic | SME opened with | Challenge | Outcome |
+|---|---|---|---|
+| Coverage | All 56 ETFs plus up to 20 own names | Sceptic: only what I hold or flag | SME conceded |
+| Flags | 200-day crossing, volatility bands, 10/20% drawdown | Sceptic: whipsaw, read as trade signals, not scaled by asset | SME conceded; replaced by an asset-relative fall |
+| "Could be wrong now" | Rule-based lines | Sceptic: implies news was checked | Replaced by "Not checked: news, fundamentals" |
+| Downside test | 7-13% breach rate | Quant: stage 1 volatility estimate already at 6.1% | New walk-forward method, disclosed as post-hoc |
+| Macro calendar | Hand-kept | Sceptic: not useful weekly | Dropped |
+| Success measure | Open 6 of 8 issues, 2 changed decisions | Sceptic: measures habit, rewards trading | No missed or false flags, under 5 minutes, 2 useful reviews |
+| Delivery | Web page | Sceptic: email or Telegram | Unresolved |
+| Position sizes | Not proposed | Sceptic: needed for real-money losses | Sponsor decision |
+
+The challengers did not review the SME's final fall-from-high flag.
