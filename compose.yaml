@@ -1,0 +1,12 @@
+services:
+  study:
+    build: .
+    image: marketecho:stage1
+    environment:
+      MARKETECHO_MODE: ${MARKETECHO_MODE:-demo}
+    volumes:
+      - marketecho-data:/data
+    restart: "no"
+
+volumes:
+  marketecho-data:
