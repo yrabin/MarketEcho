@@ -1,4 +1,4 @@
-# Stage 2 requirement: weekly risk check (DRAFT, not yet frozen)
+# Stage 2 requirement: weekly risk check (FROZEN)
 
 **Purpose:** in under five minutes a week, show what needs your attention in your own names.
 No ranking, score or upside figure anywhere.
@@ -53,8 +53,8 @@ This test was designed after seeing stage 1, so the period is no longer untouche
 - Ranked opportunities (FR-S01 to S03, market-wide dashboard) are deferred.
 - Data is yfinance, so use is limited to you. No trial with other users.
 
-## Open for your decision
-1. **Your amounts:** allow optional position sizes, only to show losses in your dollars and
-   each name's share? BRD v1.0 excludes portfolio management. Otherwise: per S$10,000.
-2. **Delivery:** the sceptic wants email or Telegram; the SME says the page is enough for now.
-3. **Where it runs:** which computer will run it each week? This cloud session cannot.
+## Sponsor decisions at freeze
+1. Optional position amounts are allowed, only to show losses in your dollars and each name's
+   share. This changes BRD v1.0, which excludes portfolio management. No P&L or transactions.
+2. No email or Telegram in this stage.
+3. Runs on the sponsor's own computer with Docker (assumed; not confirmed).
