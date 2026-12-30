@@ -1,44 +1,72 @@
-# Copy to config/portfolio.toml and edit. That file is ignored by git: keep it private.
+# SAMPLE portfolio: made-up holdings and amounts, not a recommendation.
+# Copy to config/portfolio.toml. That file is ignored by git.
 # Symbols are Yahoo symbols (Singapore names end in .SI).
 index = "VT"                     # fund to compare against
 triggers = [
   # SYMBOL price|drawdown above|below NUMBER "note"
   # price is in the listing currency; drawdown is % below the 1-year high
+  'SPY drawdown above 10 "check my core holding"',
+  'QQQ drawdown above 15 "is the tech weight still right?"',
   'D05.SI drawdown above 15 "re-read my dividend case"',
-  'GLD price below 200 "example only"',
+  'C38U.SI drawdown above 15 "check distribution and debt"',
+  'GLD drawdown above 20 "is it still a hedge?"',
 ]
 
 [cash]
-rate_percent = 2.0               # EXAMPLE ONLY: enter a real rate you can get
-source = "example, replace me"
+rate_percent = 2.0               # SAMPLE figure: replace with a rate you can get
+source = "sample figure, not a real quote"
 date = 2026-12-29
 
 [[holding]]
 symbol = "SPY"
 name = "S&P 500 ETF"
-reason = "Example: core holding"
+reason = "Core US exposure"
 kind = "etf"                     # etf, stock or reit
-amount_sgd = 10000               # optional
+amount_sgd = 20000
 
 [[holding]]
-symbol = "GLD"
-name = "Gold ETF"
-reason = "Example: hedge"
+symbol = "QQQ"
+name = "Nasdaq 100 ETF"
+reason = "Technology growth"
+amount_sgd = 8000
 
 [[holding]]
 symbol = "EWS"
 name = "Singapore ETF"
-reason = "Example: home market"
+reason = "Home market"
+amount_sgd = 6000
+
+[[holding]]
+symbol = "GLD"
+name = "Gold ETF"
+reason = "Hedge"
+amount_sgd = 5000
 
 [[holding]]
 symbol = "D05.SI"
 name = "DBS"
-reason = "Example: dividends"
+reason = "Dividends"
 kind = "stock"
-dates = [{ date = 2027-02-10, label = "results (example date)" }]
+amount_sgd = 8000
+dates = [{ date = 2027-02-10, label = "results (made-up date)" }]
+
+[[holding]]
+symbol = "O39.SI"
+name = "OCBC"
+reason = "Dividends"
+kind = "stock"
+amount_sgd = 5000
 
 [[holding]]
 symbol = "C38U.SI"
 name = "CapitaLand Integrated Commercial Trust"
-reason = "Example: income"
+reason = "Income"
 kind = "reit"
+amount_sgd = 5000
+
+[[holding]]
+symbol = "A17U.SI"
+name = "CapitaLand Ascendas REIT"
+reason = "Income, industrial property"
+kind = "reit"
+amount_sgd = 3000

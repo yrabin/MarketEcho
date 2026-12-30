@@ -20,8 +20,8 @@ Open http://localhost:8080. The first page can take a minute or two; reload.
 ```bash
 cp config/portfolio.example.toml config/portfolio.toml
 ```
-Edit `config/portfolio.toml` (up to 20 names; it is ignored by git, keep it private).
-The example cash rate is a placeholder: replace it. Set `MARKETECHO_MODE=live` in `.env`, then:
+You can edit `config/portfolio.toml` (up to 20 names; it is ignored by git, keep it private).
+The example is a made-up sample portfolio and runs as it is; its cash rate is not real. Set `MARKETECHO_MODE=live` in `.env`, then:
 ```bash
 docker compose up -d
 ```

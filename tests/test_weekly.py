@@ -49,7 +49,7 @@ def test_trigger_grammar_and_config_checks():
 
 def test_example_config_is_valid(monkeypatch):
     monkeypatch.setenv("MARKETECHO_CONFIG", "config/portfolio.example.toml")
-    assert len(portfolio.load("live").holdings) == 5
+    assert len(portfolio.load("live").holdings) == 8
 
 
 def test_live_mode_without_config_fails_clearly(monkeypatch, tmp_path):
