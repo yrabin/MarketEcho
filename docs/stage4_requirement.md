@@ -31,7 +31,12 @@ saves change nothing; undo restores; removing a holding keeps its review history
 - Per item: "Read now" or "Read when convenient", a reason, a next step and a quote that the
   app confirms is in the page. It sorts and explains; it never hides an item or lowers a
   keyword match. No buy, sell or hold, price targets or return forecasts.
-- Sends public page text and the security name only. No amounts or notes.
+- Optional web search (the provider's built-in tool), off by default, switched on in settings:
+  a limit on searches per name, lists of sites to allow or block, results shown separately as
+  "Found on the web", each with a link and quoted text. "Nothing found" never means nothing
+  happened.
+- Sends public page text and the security name only (searches include the name). No amounts
+  or notes.
 - Monthly spending cap and month-to-date spend shown. No key or cap reached: keywords only.
 - Key in `.env` on your computer only.
 - You label 20 items without seeing the AI's answer, then 5 a week. Results are reported as
@@ -40,4 +45,5 @@ saves change nothing; undo restores; removing a holding keeps its review history
 ## Needed before freezing
 - 4a: nothing further.
 - 4b: the pages you want to use, so they can be tried first.
-- 4c: what "recommendation" means to you, the provider, and a monthly cap.
+- 4c: whether the recommendation says buy, hold or reduce, or only what to check; the
+  provider; and a monthly cap.
