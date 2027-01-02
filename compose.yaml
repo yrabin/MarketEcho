@@ -5,7 +5,7 @@ services:
     environment:
       MARKETECHO_MODE: ${MARKETECHO_MODE:-demo}
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${MARKETECHO_PORT:-8080}:8080"
     volumes:
       - marketecho-data:/data
       - ./config:/app/config:ro

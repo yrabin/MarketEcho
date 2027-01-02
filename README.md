@@ -81,7 +81,7 @@ docker compose up --build -d
 ## Troubleshooting
 - "config not found": create `config/portfolio.toml`.
 - Download failures: check the three Yahoo hosts are reachable; Yahoo may throttle.
-- Port 8080 in use: change the left-hand port in `compose.yaml`.
+- Port 8080 in use (another page opens, or "port is already allocated"): add `MARKETECHO_PORT=8090` to `.env`, run `docker compose up -d`, open http://localhost:8090.
 
 ## Stop and reset
 `docker compose down` keeps the data. **The next command permanently deletes all stored data,
