@@ -164,10 +164,17 @@ DEMO = {
 }
 
 
-def load(mode: str) -> Portfolio:
+def path_for(mode: str) -> Path:
+    """Demo edits go with demo data, so trying the demo never changes your file."""
     if mode == "demo":
+        return Path(os.environ.get("MARKETECHO_DATA_DIR", "var")) / "demo" / "portfolio.toml"
+    return Path(os.environ.get("MARKETECHO_CONFIG", "config/portfolio.toml"))
+
+
+def load(mode: str) -> Portfolio:
+    path = path_for(mode)
+    if mode == "demo" and not path.exists():
         return parse(DEMO)
-    path = Path(os.environ.get("MARKETECHO_CONFIG", "config/portfolio.toml"))
     if not path.exists():
         raise ConfigError(f"{path} not found; copy config/portfolio.example.toml and edit it")
     try:

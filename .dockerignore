@@ -7,3 +7,5 @@ var
 .pytest_cache
 docs
 config/portfolio.toml
+config/settings.toml
+config/*.tmp

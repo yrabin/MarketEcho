@@ -170,7 +170,7 @@ def test_log_is_append_only():
 
 def test_web_page_health_review_and_cross_site_refusal(synthetic):
     weekly.run("demo", fetcher(synthetic))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), serve.handler("demo"))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), serve.handler("demo", token="t", refresh=lambda: None))
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     def call(method, path, body=None, headers={}):
@@ -179,7 +179,7 @@ def test_web_page_health_review_and_cross_site_refusal(synthetic):
         response = connection.getresponse()
         return response.status, response.read().decode()
 
-    form = urlencode({"symbol": "SYN01", "as_of": "2025-12-31", "decision": "did nothing",
+    form = urlencode({"token": "t", "symbol": "SYN01", "as_of": "2025-12-31", "decision": "did nothing",
                       "note": "<script>x</script>"})
     assert call("GET", "/health")[0] == 200
     assert call("GET", "/", headers={"Host": "evil.example"})[0] == 403

@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import data, facts, page, portfolio, risk, store
+from . import advise, data, demo, facts, fetch as web, news, page, portfolio, risk, settings, store
 from .universe import DEMO_UNIVERSE, FX_SYMBOL, LIVE_UNIVERSE
 
 US_REFERENCE, SG_REFERENCE = "SPY", "ES3.SI"
@@ -148,7 +148,7 @@ def test_passed() -> bool:
 
 
 def evaluate(mode, book, frame, currencies, failed, revised, db, as_of, table=None,
-             today=None, with_facts=True) -> dict:
+             today=None, with_facts=True, conf=None, service=None) -> dict:
     """Build the digest for `as_of`, logging flags. Uses only data up to that date."""
     frame = frame[frame.date <= as_of]
     table = universe_table(mode, frame, currencies) if table is None else table
@@ -251,6 +251,10 @@ def evaluate(mode, book, frame, currencies, failed, revised, db, as_of, table=No
         if company and filled * 2 < len(company):
             for n in company:
                 n["company"] = []
+    today = today or datetime.now(timezone.utc).date()
+    if conf is not None:
+        for holding, item in zip(book.holdings, names):
+            add_news(db, conf, service, holding, item, today, day)
     total = sum(h.amount_sgd or 0 for h in book.holdings)
     for item in names:
         if item["amount_sgd"]:
@@ -260,8 +264,14 @@ def evaluate(mode, book, frame, currencies, failed, revised, db, as_of, table=No
     if index_sgd is not None and len(index_sgd.dropna()) > 252:
         clean = index_sgd.dropna()
         index_year = float(clean.iloc[-1] / clean.iloc[-253] - 1)
+    listed = {h.symbol for h in book.holdings}
+    ai = None
+    if conf is not None:
+        ai = {"enabled": conf.ai["enabled"], "limit": conf.ai["monthly_limit"],
+              "spent": advise.month_spend(db, today.strftime("%Y-%m"))}
     return {
-        "as_of": day, "synthetic": mode == "demo", "names": names, "flags": store.flags(db, day),
+        "ai": ai,
+        "as_of": day, "synthetic": mode == "demo", "names": names, "flags": [f for f in store.flags(db, day) if f["symbol"] in listed],
         "index": book.index, "index_past_year": index_year, "cash_rate": book.cash_rate,
         "cash_source": book.cash_source, "cash_date": str(book.cash_date),
         "cash_old": age > CASH_MAX_AGE, "estimate_validated": passed,
@@ -303,7 +313,25 @@ def add_facts(db, book, holding, item, frame, as_of, today):
                        f"Your news and fundamentals review is out of date: {reason}.")
 
 
-def run(mode: str, fetch=None, today=None, client=None) -> Path:
+def add_news(db, conf, service, holding, item, today, day):
+    """Items, what could not be checked, and the recommendation for one name."""
+    symbol = holding.symbol
+    state = news.status(db, conf, symbol)
+    items = news.items_for(db, symbol, today, news.SHOW_DAYS)
+    item["news"] = state | {"items": [{k: i[k] for k in ("id", "url", "title", "published", "source",
+                                                         "read_now", "headline_only")} for i in items]}
+    for entry in items:
+        if entry["read_now"] and store.crossed(db, day, f"news:{symbol}:{entry['url']}", True):
+            store.flag(db, day, symbol, "news", f"news:{symbol}:{entry['url']}",
+                       f"Read now: {entry['title']}")
+    if service is not None:
+        result = advise.advise(db, service, holding, state["failed"], today, item.get("price"), store.now())
+        result.pop("evidence")
+        item["advice"] = result
+        item["past_calls"] = advise.past_calls(db, symbol, item.get("price"))
+
+
+def run(mode: str, fetch=None, today=None, client=None, reader=None, service=None) -> Path:
     """One weekly run, protected against overlap. Failures are logged and re-raised."""
     directory = data_dir(mode) / "weekly"
     directory.mkdir(parents=True, exist_ok=True)
@@ -325,8 +353,21 @@ def run(mode: str, fetch=None, today=None, client=None) -> Path:
             run_date = datetime.now(timezone.utc).date()
             client = client or (facts.DemoFacts() if mode == "demo" else facts.YahooFacts())
             facts.collect(db, client, book, currencies, store.now())
+            try:
+                conf, problem = settings.load(mode), ""
+            except portfolio.ConfigError as exc:
+                conf, problem = None, str(exc)
+            if conf is not None:
+                if mode == "demo":  # never the network or a key
+                    reader = reader or demo.DemoFetcher()
+                    service = service or demo.DemoService(conf)
+                else:
+                    reader = reader or web.Fetcher()
+                    service = service or advise.Service(conf)
+                news.collect(db, reader, conf, book, run_date, store.now())
             digest = evaluate(mode, book, frame, currencies, failed, revised, db, as_of,
-                              today=run_date)
+                              today=run_date, conf=conf, service=service if conf else None)
+            digest["settings_problem"] = problem
             digests = directory / "digests"
             digests.mkdir(exist_ok=True)
             (digests / f"{digest['as_of']}.json").write_text(json.dumps(digest, indent=2))

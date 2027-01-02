@@ -8,6 +8,7 @@ from .store import DECISIONS, VIEWS
 STYLE = """body{font:15px/1.45 system-ui,sans-serif;max-width:44rem;margin:1rem auto;padding:0 1rem;
 color:#1a1a1a}h1{font-size:1.3rem}h2{font-size:1.05rem;margin:1.2rem 0 .4rem}
 .card{border:1px solid #bbb;border-radius:8px;padding:.6rem .8rem;margin:.6rem 0}
+.advice{background:#eef4ff;border-radius:6px;padding:.1rem .8rem;margin:.5rem 0}
 .warn{background:#fff3cd;padding:.5rem .8rem;border-radius:6px}.muted{color:#555;font-size:.9rem}
 table{border-collapse:collapse;width:100%}td{padding:.1rem .4rem .1rem 0;vertical-align:top}
 input,select,button{font:inherit;padding:.2rem}
@@ -91,7 +92,76 @@ def check_text(check):
     return text
 
 
-def card(n, digest, review, form, check=None, changes=()):
+def advice_block(n, form, token, read, wrong):
+    """The recommendation, shown first on a card."""
+    advice = n.get("advice")
+    if not advice:
+        return ""
+    call = advice["call"]
+    head = f"<b>{call.upper() if call != 'not enough information' else 'Not enough information'}</b>"
+    if advice["confidence"]:
+        head += f" · confidence {advice['confidence']}"
+    out = [f"<div class=advice><p>AI recommendation: {head}</p>"]
+    if advice["reasons"]:
+        out.append("<ul>" + "".join(
+            f"<li>{escape(r['text'])}<br><span class=muted>“{escape(r['quote'])}” "
+            f"<a href='{escape(r['url'])}' rel=noreferrer>source</a> {r['published'] or 'date unknown'}</span></li>"
+            for r in advice["reasons"]) + "</ul>")
+    if advice["next_step"]:
+        out.append(f"<p>Next step: {escape(advice['next_step'])}</p>")
+    out += [f"<p class=muted>{escape(note)}</p>" for note in advice["notes"]]
+    if n.get("past_calls"):
+        parts = []
+        for c in n["past_calls"]:
+            since = "" if c["since"] is None else f", price {c['since']:+.1%} since"
+            parts.append(f"{c['day']} {c['call']}{since}")
+        out.append(f"<p class=muted>Logged calls: {escape('; '.join(parts))}</p>")
+    if form and advice["reasons"]:
+        if (n["symbol"], call) in wrong:
+            out.append("<p class=muted>You marked this kind of call as wrong.</p>")
+        else:
+            out.append(mark_button(token, n["symbol"], "wrong", call, "This was wrong"))
+    return "".join(out) + "</div>"
+
+
+def mark_button(token, symbol, kind, ref, label):
+    return (f"<form method=post action=/mark style=display:inline><input type=hidden name=token value={token}>"
+            f"<input type=hidden name=symbol value='{escape(symbol)}'><input type=hidden name=kind value={kind}>"
+            f"<input type=hidden name=ref value='{escape(str(ref))}'><button>{label}</button></form>")
+
+
+def news_block(n, form, token, read):
+    state = n.get("news")
+    if state is None:
+        return ""
+    if not state["sources"]:
+        summary = "No source configured for this name."
+    elif state["failed"]:
+        summary = "Could not check: " + "; ".join(state["failed"])
+    else:
+        latest = max((i["published"] or "" for i in state["items"]), default="") or "date unknown"
+        summary = f"{len(state['sources'])} source(s) read, {len(state['items'])} recent item(s), latest {latest}."
+    out = [f"<p class=muted>News: {escape(summary)}</p>"]
+    web = [w | {"id": None, "read_now": False, "headline_only": False}
+           for w in (n.get("advice") or {}).get("web", [])]
+    for heading, items in (("", state["items"]), ("Found on the web", web)):
+        shown = [i for i in items if (n["symbol"], str(i["id"])) not in read]
+        if not shown:
+            continue
+        out.append(f"<p class=muted>{heading}</p>" if heading else "")
+        out.append("<ul>")
+        for i in shown:
+            tag = "<b>Read now:</b> " if i["read_now"] else ""
+            extra = " · headline only" if i["headline_only"] else ""
+            button = mark_button(token, n["symbol"], "read", i["id"], "Mark read") if form and i["id"] else ""
+            out.append(f"<li>{tag}<a href='{escape(i['url'])}' rel=noreferrer>{escape(i['title'])}</a> "
+                       f"<span class=muted>{escape(i['source'])}, {i['published'] or 'date unknown'}{extra}</span> "
+                       f"{button}</li>")
+        out.append("</ul>")
+    return "".join(out)
+
+
+def card(n, digest, review, form, check=None, changes=(), token="", read=(), wrong=()):
     out = [f"<div class=card><h2>{escape(n['name'])} <span class=muted>{escape(n['symbol'])}</span></h2>"]
     if n["reason"]:
         out.append(f"<p>Your reason: {escape(n['reason'])}</p>")
@@ -121,11 +191,12 @@ def card(n, digest, review, form, check=None, changes=()):
     link = n.get("announcements")
     verify = (f"<a href='{escape(link)}' rel=noreferrer>Announcements</a>: link available, not read"
               if link else "No announcements link set")
-    rows.append(("News", f"not fetched; {check_text(check)}. {verify}"))
-    rows.append(("Fundamentals", check_text(check)))
+    rows.append(("Your review", f"{check_text(check)}. {verify}"))
     if changes:
         rows.append(("Since your review", "<br>".join(escape(c) for c in changes)))
+    out.append(advice_block(n, form, token, read, wrong))
     out.append("<table>" + "".join(f"<tr><td class=muted>{k}</td><td>{v}</td></tr>" for k, v in rows) + "</table>")
+    out.append(news_block(n, form, token, read))
     out += [f"<p class=muted>{escape(note)}</p>" for note in n["notes"]]
     if review:
         out.append(f"<p class=muted>Last review: {escape(review['decision'])} "
@@ -134,7 +205,7 @@ def card(n, digest, review, form, check=None, changes=()):
         options = "".join(f"<option>{d}</option>" for d in DECISIONS)
         views = "".join(f"<option>{v}</option>" for v in VIEWS)
         options = "<option value=''>choose</option>" + options
-        out.append(f"<form method=post action=/review><input type=hidden name=symbol value='{escape(n['symbol'])}'>"
+        out.append(f"<form method=post action=/review><input type=hidden name=token value={token}><input type=hidden name=symbol value='{escape(n['symbol'])}'>"
                    f"<input type=hidden name=as_of value='{digest['as_of']}'>"
                    f"<label>Decision <select name=decision>{options}</select></label> "
                    f"<label>News and fundamentals <select name=view><option value=''>not checked</option>"
@@ -146,11 +217,22 @@ def card(n, digest, review, form, check=None, changes=()):
 
 
 def render(digest: dict, reviews: dict | None = None, status: str = "", form: bool = False,
-           checks: dict | None = None, changes: dict | None = None) -> str:
+           checks: dict | None = None, changes: dict | None = None, token: str = "",
+           read: set = frozenset(), wrong: set = frozenset()) -> str:
     out = ["<!doctype html><html lang=en><meta charset=utf-8>"
            "<meta name=viewport content='width=device-width,initial-scale=1'>"
            f"<title>MarketEcho weekly check</title><style>{STYLE}</style><main>"
            f"<h1>Weekly check: data to {digest['as_of']}</h1>"]
+    if form:
+        out.insert(1, "<nav><a href='/edit'>Investments</a> · <a href='/settings'>Settings</a> · "
+                      "<a href='/blind'>Blind check</a></nav>"
+                      f"<form method=post action=/run><input type=hidden name=token value={token}>"
+                      "<button>Check now</button></form>")
+    if digest.get("settings_problem"):
+        out.append(f"<p class=warn>Settings problem, so no news or AI: {escape(digest['settings_problem'])}</p>")
+    if digest.get("ai") and digest["ai"]["enabled"]:
+        out.append(f"<p class=muted>AI spend this month: {digest['ai']['spent']:.4f} of {digest['ai']['limit']:g}. "
+                   "AI calls can be wrong and are not advice from a licensed adviser. Read the sources.</p>")
     if digest["synthetic"]:
         out.append("<p class=warn><b>DEMO: made-up data, not market data.</b></p>")
     out.append(f"<p class=muted>{digest['current']} of {len(digest['names'])} names current. {escape(status)}</p>")
@@ -163,10 +245,10 @@ def render(digest: dict, reviews: dict | None = None, status: str = "", form: bo
     else:
         out.append("<p>Nothing new was flagged. That does not mean nothing is wrong.</p>")
     reviews = reviews or {}
-    out.append("<p class=muted>Rights issues, dividend cuts, trading halts and news are not detected.</p>")
+    out.append("<p class=muted>Keyword matches can miss rights issues, dividend cuts and halts. No news does not mean nothing happened.</p>")
     checks, changes = checks or {}, changes or {}
     out += [card(n, digest, reviews.get(n["symbol"]), form, checks.get(n["symbol"]),
-                 changes.get(n["symbol"], ())) for n in digest["names"]]
+                 changes.get(n["symbol"], ()), token, read, wrong) for n in digest["names"]]
     if digest.get("sources"):
         out.append("<h2>Sources</h2><table><tr><td class=muted>Source</td><td class=muted>State</td></tr>"
                    "<tr><td>prices</td><td>Yahoo, or made-up data in demo mode; see the line at the top</td></tr>")

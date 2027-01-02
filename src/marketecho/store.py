@@ -23,6 +23,26 @@ CREATE TABLE IF NOT EXISTS checks (
 CREATE TABLE IF NOT EXISTS facts (
     id INTEGER PRIMARY KEY, fetched_at TEXT NOT NULL, symbol TEXT NOT NULL,
     source TEXT NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS items (
+    id INTEGER PRIMARY KEY, symbol TEXT NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL,
+    body TEXT NOT NULL, published TEXT, first_seen TEXT NOT NULL, source TEXT NOT NULL,
+    UNIQUE (symbol, url));
+CREATE TABLE IF NOT EXISTS reads (
+    id INTEGER PRIMARY KEY, at TEXT NOT NULL, source TEXT NOT NULL, problem TEXT NOT NULL,
+    found INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS spend (
+    id INTEGER PRIMARY KEY, month TEXT NOT NULL, symbol TEXT NOT NULL, kind TEXT NOT NULL,
+    cost REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS replies (key TEXT PRIMARY KEY, reply TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS calls (
+    id INTEGER PRIMARY KEY, day TEXT NOT NULL, symbol TEXT NOT NULL, model TEXT NOT NULL,
+    call TEXT NOT NULL, confidence TEXT NOT NULL, price REAL, evidence TEXT NOT NULL,
+    key TEXT NOT NULL, at TEXT NOT NULL, UNIQUE (symbol, key));
+CREATE TABLE IF NOT EXISTS marks (
+    id INTEGER PRIMARY KEY, at TEXT NOT NULL, symbol TEXT NOT NULL, kind TEXT NOT NULL,
+    ref TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS blind (
+    call_id INTEGER PRIMARY KEY, at TEXT NOT NULL, choice TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS source_runs (
     id INTEGER PRIMARY KEY, at TEXT NOT NULL, source TEXT NOT NULL,
     failed TEXT NOT NULL, empty TEXT NOT NULL, succeeded INTEGER NOT NULL);
@@ -30,7 +50,8 @@ CREATE TABLE IF NOT EXISTS source_runs (
 TRIGGERS = "".join(
     f"CREATE TRIGGER IF NOT EXISTS {t}_no_{a} BEFORE {a.upper()} ON {t} "
     f"BEGIN SELECT RAISE(ABORT, '{t} is append-only'); END;\n"
-    for t in ("jobs", "states", "flags", "reviews", "checks", "facts", "source_runs") for a in ("update", "delete"))
+    for t in ("jobs", "states", "flags", "reviews", "checks", "facts", "source_runs",
+              "items", "reads", "spend", "replies", "calls", "marks", "blind") for a in ("update", "delete"))
 DECISIONS = ("keep", "change", "exit", "did nothing")
 VIEWS = ("no concern", "concern", "unsure")
 
@@ -102,3 +123,15 @@ def checks(db) -> dict:
     """Latest check per symbol."""
     rows = db.execute("SELECT symbol, view, note, link, recorded_at FROM checks ORDER BY id").fetchall()
     return {r[0]: dict(zip(("view", "note", "link", "recorded_at"), r[1:])) for r in rows}
+
+
+def mark(db, symbol: str, kind: str, ref: str):
+    """'read' marks an item; 'wrong' marks a recommendation."""
+    if kind not in ("read", "wrong"):
+        raise ValueError("unknown mark")
+    with db:
+        db.execute("INSERT INTO marks (at, symbol, kind, ref) VALUES (?,?,?,?)", (now(), symbol, kind, ref))
+
+
+def marked(db, kind: str) -> set:
+    return {(s, r) for s, r in db.execute("SELECT symbol, ref FROM marks WHERE kind = ?", (kind,))}
