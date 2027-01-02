@@ -1,4 +1,4 @@
-# Stage 3 requirement: sources and checks (DRAFT, not yet frozen)
+# Stage 3 requirement: sources and checks (FROZEN)
 
 **Purpose:** show where every figure comes from, fetch the facts that can be fetched, and record
 what you checked yourself. The app never declares news or fundamentals fine.
@@ -36,3 +36,12 @@ what you checked yourself. The app never declares news or fundamentals fine.
 
 ## BRD note
 This delivers only part of FR-E01 and FR-E02. Data remains for personal use only.
+
+## Definitions fixed at freeze
+- Sources that can be switched: `calendar`, `dividends`, `company`. Prices are always on.
+- A name with no earlier review shows "not reviewed" and gets no out-of-date flag.
+- "A results date has passed": a date you entered, or the last date the source gave before it
+  arrived, falls after your review and on or before the data date.
+- A date you enter overrides the fetched one.
+- ETFs: dividends only; dates and company figures show "not applicable".
+- Fetched facts are not used in replays, because they cannot be reconstructed for the past.
