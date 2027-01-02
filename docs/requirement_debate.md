@@ -139,3 +139,16 @@ The challengers did not review the SME's final fall-from-high flag.
 
 Moderator's addition, not reviewed by the agents: the new review choice shares the existing
 keep/change/exit form, so there is one Save.
+
+---
+
+# Stage 4 debate: editing, own sources, recommendations
+
+| Topic | SME opened with | Challenge | Outcome |
+|---|---|---|---|
+| "Recommendation" | Reading priority, no buy/sell | Sceptic: only partly what was asked | Add reason and next step; ask the sponsor |
+| "Nothing material found" | A label | Sceptic and quant: reads as safe | Removed; show what was checked |
+| AI labels | Label per name | Quant: a real quote does not prove the label right | AI only sorts; every item listed; keyword matches cannot be lowered |
+| Accuracy bar | 80% on 50 items | Quant: still allows many misses | Report counts, claim no reliability |
+| Edit page | Save to the file | Quant: forged requests, lost comments, conflicts | Protections added |
+| Order | 4a, 4b, 4c | Agreed | Unchanged |
