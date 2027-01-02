@@ -17,6 +17,8 @@ saves change nothing; undo restores; removing a holding keeps its review history
 
 ## 4b: Your own news sources
 - A second config file: name, address, type (RSS/Atom or plain web page), which holdings, on/off.
+- A settings screen on the page to add, edit, test and remove these sources, with the same
+  protections as 4a.
 - A "test this source" button showing what was read. Logins, paywalls, PDFs and pages that
   need scripts are not supported and say so. Site terms are respected.
 - Every new item is listed with link and date. Rights issue, halt, suspension and dividend cut
