@@ -1,4 +1,4 @@
-# Stage 4 requirement (DRAFT, not yet frozen)
+# Stage 4 requirement (FROZEN)
 
 Three builds, each frozen separately and useful on its own.
 
@@ -49,7 +49,22 @@ saves change nothing; undo restores; removing a holding keeps its review history
 - You label 20 items without seeing the AI's answer, then 5 a week. Results are reported as
   counts. This is too small a sample to claim the AI is reliable.
 
-## Needed before freezing
-- 4a: nothing further.
-- 4b: the pages you want to use, so they can be tried first.
-- 4c: which service the key is for (its address and model), and whether it has web search.
+## Decisions at freeze
+- The API address, model, prices, monthly limit and sources are settings, editable on the page.
+  Keys stay in `.env`.
+- The AI service is not chosen yet. All testing uses mock data and mock services.
+
+## Definitions fixed at freeze
+- AI service: OpenAI-style `POST {address}/chat/completions`. Search service: `POST {address}`
+  with `query` and `max_results`, returning `results` with `url`, `title`, `content`.
+- AI addresses must use https (http only for this computer), and redirects are not followed.
+- A source for one holding lists all its items under it. A source for several, or `*`, lists an
+  item only under holdings whose name or symbol it mentions.
+- Only items from the last 30 days go to the AI.
+- Confidence. High: 3 or more sites cited, newest within 14 days, reasons agree with the call,
+  no source failed, no headline-only evidence. Medium: 2 or more sites, newest within 30 days,
+  reasons agree. Otherwise low.
+- A reason counts only if its quote (20 characters or more) appears in the cited item. With no
+  counted reason the result is "not enough information".
+- The blind check: on a separate page you see the evidence for a name and choose before seeing
+  the AI's call. Results are shown as counts.
