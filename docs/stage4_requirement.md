@@ -28,16 +28,23 @@ saves change nothing; undo restores; removing a holding keeps its review history
 - Mark as read, and "this label was wrong".
 
 ## 4c: AI assistance (optional)
-- Per item: "Read now" or "Read when convenient", a reason, a next step and a quote that the
-  app confirms is in the page. It sorts and explains; it never hides an item or lowers a
-  keyword match. No buy, sell or hold, price targets or return forecasts.
-- Optional web search (the provider's built-in tool), off by default, switched on in settings:
-  a limit on searches per name, lists of sites to allow or block, results shown separately as
-  "Found on the web", each with a link and quoted text. "Nothing found" never means nothing
-  happened.
+- Per name: **buy, hold, reduce** or **not enough information**, with a confidence level (low,
+  medium, high), reasons, quotes the app confirms are in the source, links and dates. Sponsor
+  decision; changes BRD v1.0. No price targets, return forecasts or trading.
+- Confidence comes from fixed rules (number of independent sources, how recent, whether they
+  agree, whether any source failed), not from the model's own claim. It is not a probability of
+  being right.
+- Every call is logged and shown against what the price did afterwards. Rights issue, halt,
+  suspension and dividend cut are still matched by keyword and always shown.
+- Provider: any OpenAI-compatible API. Settings: address, model name, price per token and the
+  monthly spending limit. Key in `.env` only.
+- Optional web search, off by default, switched on in settings: a limit on searches per name,
+  allow and block lists, results shown separately as "Found on the web", each with a link and
+  quoted text. "Nothing found" never means nothing happened. Many OpenAI-compatible services
+  have no built-in search; one that lacks it needs a separate search service and key.
 - Sends public page text and the security name only (searches include the name). No amounts
   or notes.
-- Monthly spending cap and month-to-date spend shown. No key or cap reached: keywords only.
+- Month-to-date spend shown. No key or limit reached: keywords only.
 - Key in `.env` on your computer only.
 - You label 20 items without seeing the AI's answer, then 5 a week. Results are reported as
   counts. This is too small a sample to claim the AI is reliable.
@@ -45,5 +52,4 @@ saves change nothing; undo restores; removing a holding keeps its review history
 ## Needed before freezing
 - 4a: nothing further.
 - 4b: the pages you want to use, so they can be tried first.
-- 4c: whether the recommendation says buy, hold or reduce, or only what to check; the
-  provider; and a monthly cap.
+- 4c: which service the key is for (its address and model), and whether it has web search.
