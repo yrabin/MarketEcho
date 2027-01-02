@@ -123,3 +123,19 @@ These come from the quant agent's web searches, mostly search snippets; I have n
 | Position sizes | Not proposed | Sceptic: needed for real-money losses | Sponsor decision |
 
 The challengers did not review the SME's final fall-from-high flag.
+
+---
+
+# Stage 3 debate: sources and "not checked"
+
+| Topic | SME opened with | Challenge | Outcome |
+|---|---|---|---|
+| What "checked" means | You looked, dated, with your conclusion | Sceptic: an opinion, not a check | "You marked no concern on <date>", no tick |
+| Where reviews live | Config file | Sceptic: friction. Quant: two records would disagree | One click on the page, existing append-only log |
+| Headlines | If they work | Sceptic: would not use. Quant: unverified | Dropped for now |
+| Company figures | P/E, P/B, payout, debt/equity | Both: missing, unreliable, misleading for REITs | Trimmed; panel removed if mostly empty |
+| Dividends | 12 months against the 12 before | Quant: specials, timing and stubs distort | Payments listed, totals, no arrow |
+| Source settings in config | Yes | Sceptic: keep it small | Kept, because the sponsor asked |
+
+Moderator's addition, not reviewed by the agents: the new review choice shares the existing
+keep/change/exit form, so there is one Save.
