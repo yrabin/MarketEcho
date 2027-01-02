@@ -26,6 +26,18 @@ The example is a made-up sample portfolio and runs as it is; its cash rate is no
 docker compose up -d
 ```
 
+## Sources and your own checks
+Optional facts come from Yahoo and can be switched off under `[sources]` in the config file:
+results and ex-dividend dates, dividend payments and company figures. The page lists when each
+source last worked and what failed.
+
+The app does not read news or judge fundamentals. After you check them yourself, choose
+**no concern**, **concern** or **unsure** under a name, add a note and link, and press Save.
+The review is marked out of date after 90 days or once a results date passes.
+
+Add `announcements = "https://..."` to a holding for a link on its card. Other optional fields
+(your own dates, REIT gearing and interest cover) are shown in the sample config.
+
 ## Running it
 The app checks every Saturday at 10:00 Singapore time. If the computer was off, it runs at the
 next start. To run now:
@@ -91,6 +103,7 @@ docker compose down --volumes
 ```
 
 ## Documents
+`docs/stage3_requirement.md`, `docs/stage3_results.md`,
 `docs/stage2_requirement.md`, `docs/stage2_protocol.md`, `docs/stage2_results.md`,
 `docs/stage1_results.md`, `docs/requirement_debate.md`, `docs/BRD_v1.0.md`,
 `docs/data_sources.md`.

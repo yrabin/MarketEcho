@@ -4,16 +4,18 @@ from __future__ import annotations
 import fcntl
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from . import data, page, portfolio, risk, store
+from . import data, facts, page, portfolio, risk, store
 from .universe import DEMO_UNIVERSE, FX_SYMBOL, LIVE_UNIVERSE
 
 US_REFERENCE, SG_REFERENCE = "SPY", "ES3.SI"
+FIELDS = {"calendar": {"results", "results_status", "ex_dividend"}, "dividends": {"payments"},
+          "company": set(facts.COMPANY["stock"])}
 REVISION = 0.005
 STALE_SESSIONS = 3
 CASH_MAX_AGE = 45
@@ -145,7 +147,8 @@ def test_passed() -> bool:
     return path.exists() and bool(json.loads(path.read_text())["pass"])
 
 
-def evaluate(mode, book, frame, currencies, failed, revised, db, as_of, table=None) -> dict:
+def evaluate(mode, book, frame, currencies, failed, revised, db, as_of, table=None,
+             today=None, with_facts=True) -> dict:
     """Build the digest for `as_of`, logging flags. Uses only data up to that date."""
     frame = frame[frame.date <= as_of]
     table = universe_table(mode, frame, currencies) if table is None else table
@@ -163,6 +166,12 @@ def evaluate(mode, book, frame, currencies, failed, revised, db, as_of, table=No
                 "kind": holding.kind, "amount_sgd": holding.amount_sgd, "notes": [],
                 "validated": holding.kind == "etf" and symbol in universe_for(mode)}
         names.append(item)
+        item["announcements"] = holding.announcements
+        item["manual"] = {k: {"value": v["value"], "date": str(v["date"])}
+                          for k, v in (("Gearing %", holding.gearing),
+                                       ("Interest cover", holding.interest_cover)) if v}
+        if with_facts:
+            add_facts(db, book, holding, item, frame, as_of, today or datetime.now(timezone.utc).date())
         if symbol in failed_symbols:
             store.flag(db, day, symbol, "data", f"failed:{symbol}",
                        "Download failed; showing the last good data.")
@@ -230,10 +239,18 @@ def evaluate(mode, book, frame, currencies, failed, revised, db, as_of, table=No
                                f"Down {-fall:.0%} from its 3-month high in SGD, more than the "
                                f"'1 in 10' figure of {bar:.0%} set 3 months ago.")
 
-        future = sorted((d for d in holding.dates if d["date"] >= as_of.date()), key=lambda d: d["date"])
+        shown = ("results", "ex-dividend") if with_facts else ()  # these have their own rows
+        future = sorted((d for d in holding.dates if d["date"] >= as_of.date() and d["type"] not in shown),
+                        key=lambda d: d["date"])
         if future:
             item["next_date"] = f"{future[0]['date']}: {future[0]['label']}"
 
+    if with_facts:
+        company = [n for n in names if n["kind"] != "etf"]
+        filled = sum(1 for n in company if n["company"])
+        if company and filled * 2 < len(company):
+            for n in company:
+                n["company"] = []
     total = sum(h.amount_sgd or 0 for h in book.holdings)
     for item in names:
         if item["amount_sgd"]:
@@ -248,13 +265,45 @@ def evaluate(mode, book, frame, currencies, failed, revised, db, as_of, table=No
         "index": book.index, "index_past_year": index_year, "cash_rate": book.cash_rate,
         "cash_source": book.cash_source, "cash_date": str(book.cash_date),
         "cash_old": age > CASH_MAX_AGE, "estimate_validated": passed,
+        "sources": facts.source_table(db, book) if with_facts else [],
         "current": sum(1 for n in names if "price_date" in n
                        and not any(f["symbol"] == n["symbol"] and f["kind"] == "data"
                                    for f in store.flags(db, day))),
     }
 
 
-def run(mode: str, fetch=None, today=None) -> Path:
+def add_facts(db, book, holding, item, frame, as_of, today):
+    """Attach fetched facts to a name and raise the two reminders."""
+    symbol, day, when = holding.symbol, str(as_of.date()), as_of.date()
+    known = facts.latest(db, symbol)
+    off = {s for s, on in book.sources.items() if not on}
+    item["off"] = sorted(off)
+    for name in ("calendar", "dividends", "company"):
+        if name in off:
+            known = {k: v for k, v in known.items() if k not in FIELDS[name]}
+    results = facts.next_date(holding, known, "results", "results", when)
+    item["results"] = results
+    item["ex_dividend"] = facts.next_date(holding, known, "ex-dividend", "ex_dividend", when)
+    own = series_of(frame, symbol)
+    history = (when - own.index[0].date()).days if len(own) else 0
+    item["dividends"] = facts.dividend_view(known, when, history)
+    item["company"] = facts.company_view(known, holding.kind, today)
+    if results and (date.fromisoformat(results[0]) - when).days <= facts.DUE_DAYS:
+        if store.crossed(db, day, f"due:{symbol}:{results[0]}", True):
+            store.flag(db, day, symbol, "reminder", f"due:{symbol}",
+                       f"Results due {results[0]} ({results[1]}).")
+    last = store.checks(db).get(symbol)
+    if last:
+        reviewed = date.fromisoformat(last["recorded_at"][:10])
+        passed = sorted(d for d in facts.results_dates(db, holding) if reviewed < d <= when)
+        old = (when - reviewed).days > facts.REVIEW_DAYS
+        if store.crossed(db, day, f"outdated:{symbol}:{last['recorded_at']}", bool(passed) or old):
+            reason = f"results date {passed[-1]} has passed" if passed else "over 90 days old"
+            store.flag(db, day, symbol, "reminder", f"outdated:{symbol}",
+                       f"Your news and fundamentals review is out of date: {reason}.")
+
+
+def run(mode: str, fetch=None, today=None, client=None) -> Path:
     """One weekly run, protected against overlap. Failures are logged and re-raised."""
     directory = data_dir(mode) / "weekly"
     directory.mkdir(parents=True, exist_ok=True)
@@ -273,7 +322,11 @@ def run(mode: str, fetch=None, today=None) -> Path:
             if calendar.empty:
                 raise data.SourceError(f"no data for the reference series {market}")
             as_of = calendar[-1]
-            digest = evaluate(mode, book, frame, currencies, failed, revised, db, as_of)
+            run_date = datetime.now(timezone.utc).date()
+            client = client or (facts.DemoFacts() if mode == "demo" else facts.YahooFacts())
+            facts.collect(db, client, book, currencies, store.now())
+            digest = evaluate(mode, book, frame, currencies, failed, revised, db, as_of,
+                              today=run_date)
             digests = directory / "digests"
             digests.mkdir(exist_ok=True)
             (digests / f"{digest['as_of']}.json").write_text(json.dumps(digest, indent=2))
@@ -304,7 +357,7 @@ def replay(mode: str, start: str, end: str) -> str:
              "", "| Week ending | Name | Flag |", "|---|---|---|"]
     weeks = empty = 0
     for as_of in fridays:
-        digest = evaluate(mode, book, frame, currencies, [], [], db, as_of, table)
+        digest = evaluate(mode, book, frame, currencies, [], [], db, as_of, table, with_facts=False)
         weeks += 1
         empty += not digest["flags"]
         lines += [f"| {digest['as_of']} | {f['symbol']} | {f['message']} |" for f in digest["flags"]]

@@ -3,14 +3,15 @@ from __future__ import annotations
 
 from html import escape
 
-from .store import DECISIONS
+from .store import DECISIONS, VIEWS
 
 STYLE = """body{font:15px/1.45 system-ui,sans-serif;max-width:44rem;margin:1rem auto;padding:0 1rem;
 color:#1a1a1a}h1{font-size:1.3rem}h2{font-size:1.05rem;margin:1.2rem 0 .4rem}
 .card{border:1px solid #bbb;border-radius:8px;padding:.6rem .8rem;margin:.6rem 0}
 .warn{background:#fff3cd;padding:.5rem .8rem;border-radius:6px}.muted{color:#555;font-size:.9rem}
 table{border-collapse:collapse;width:100%}td{padding:.1rem .4rem .1rem 0;vertical-align:top}
-input,select,button{font:inherit;padding:.2rem}"""
+input,select,button{font:inherit;padding:.2rem}
+form label{display:inline-block;margin:.2rem .6rem .2rem 0}"""
 
 COSTS = [
     ("Gains and dividends", "IRAS treats share gains held as personal investments as generally not "
@@ -37,7 +38,60 @@ def money(value):
     return f"-S${abs(value):,.0f}"
 
 
-def card(n, digest, review, form):
+def when_line(value):
+    return f"{escape(value[0])} ({escape(value[1])})" if value else "unknown"
+
+
+def dividend_text(view, off):
+    if off:
+        return "source off"
+    if not view:
+        return "not available"
+    parts = []
+    for label, payments in (("Last 365 days", view["recent"]), ("365 days before", view["before"])):
+        listed = ", ".join(f"{p[1]:g} {escape(p[2])} ({p[0]})" for p in payments) or "none recorded"
+        parts.append(f"{label}: {listed}")
+    if view["totals"]:
+        a, b, currency = view["totals"]
+        parts.append(f"Totals: {a:g} against {b:g} {escape(currency)}")
+    else:
+        parts.append(f"No total: {view['why_no_total'] or 'no payments'}")
+    return "<br>".join(parts) + f"<br><span class=muted>Yahoo, fetched {view['fetched']}</span>"
+
+
+def fact_rows(n):
+    """Rows for dates, dividends and company figures."""
+    if "off" not in n:
+        return []
+    etf, off = n["kind"] == "etf", set(n["off"])
+    rows = []
+    for label, key in (("Next results", "results"), ("Next ex-dividend", "ex_dividend")):
+        if n[key]:
+            rows.append((label, when_line(n[key])))
+        else:
+            rows.append((label, "not applicable" if etf else "source off" if "calendar" in off else "unknown"))
+    rows.append(("Dividends", dividend_text(n["dividends"], "dividends" in off)))
+    figures = [f"{escape(a)}: {escape(b)} <span class=muted>(Yahoo, {c}{', old' if old else ''})</span>"
+               for a, b, c, old in n["company"]]
+    figures += [f"{escape(k)}: {v['value']:g} <span class=muted>(entered by you, {v['date']})</span>"
+                for k, v in n["manual"].items()]
+    empty = "not applicable" if etf else "source off" if "company" in off else "not available"
+    rows.append(("Company figures", "<br>".join(figures) or empty))
+    return rows
+
+
+def check_text(check):
+    if not check:
+        return "not reviewed by you"
+    text = f"you marked {escape(check['view'])} on {check['recorded_at'][:10]}"
+    if check["note"]:
+        text += f": {escape(check['note'])}"
+    if check["link"]:
+        text += f" (<a href='{escape(check['link'])}' rel=noreferrer>your source</a>)"
+    return text
+
+
+def card(n, digest, review, form, check=None, changes=()):
     out = [f"<div class=card><h2>{escape(n['name'])} <span class=muted>{escape(n['symbol'])}</span></h2>"]
     if n["reason"]:
         out.append(f"<p>Your reason: {escape(n['reason'])}</p>")
@@ -63,7 +117,14 @@ def card(n, digest, review, form):
         rows.append(("Share", f"{n['share']:.0%} of the amounts you entered"))
     if n.get("next_date"):
         rows.append(("Next date", escape(n["next_date"])))
-    rows.append(("Not checked", "News and fundamentals"))
+    rows += fact_rows(n)
+    link = n.get("announcements")
+    verify = (f"<a href='{escape(link)}' rel=noreferrer>Announcements</a>: link available, not read"
+              if link else "No announcements link set")
+    rows.append(("News", f"not fetched; {check_text(check)}. {verify}"))
+    rows.append(("Fundamentals", check_text(check)))
+    if changes:
+        rows.append(("Since your review", "<br>".join(escape(c) for c in changes)))
     out.append("<table>" + "".join(f"<tr><td class=muted>{k}</td><td>{v}</td></tr>" for k, v in rows) + "</table>")
     out += [f"<p class=muted>{escape(note)}</p>" for note in n["notes"]]
     if review:
@@ -71,14 +132,21 @@ def card(n, digest, review, form):
                    f"({review['recorded_at'][:10]}) {escape(review['note'])}</p>")
     if form:
         options = "".join(f"<option>{d}</option>" for d in DECISIONS)
+        views = "".join(f"<option>{v}</option>" for v in VIEWS)
+        options = "<option value=''>choose</option>" + options
         out.append(f"<form method=post action=/review><input type=hidden name=symbol value='{escape(n['symbol'])}'>"
                    f"<input type=hidden name=as_of value='{digest['as_of']}'>"
-                   f"<label>Review <select name=decision>{options}</select></label> "
-                   f"<label>Note <input name=note maxlength=500></label> <button>Save</button></form>")
+                   f"<label>Decision <select name=decision>{options}</select></label> "
+                   f"<label>News and fundamentals <select name=view><option value=''>not checked</option>"
+                   f"{views}</select></label> "
+                   f"<label>Note <input name=note maxlength=500></label> "
+                   f"<label>Source link <input name=link maxlength=500 type=url></label> "
+                   f"<button>Save</button></form>")
     return "".join(out) + "</div>"
 
 
-def render(digest: dict, reviews: dict | None = None, status: str = "", form: bool = False) -> str:
+def render(digest: dict, reviews: dict | None = None, status: str = "", form: bool = False,
+           checks: dict | None = None, changes: dict | None = None) -> str:
     out = ["<!doctype html><html lang=en><meta charset=utf-8>"
            "<meta name=viewport content='width=device-width,initial-scale=1'>"
            f"<title>MarketEcho weekly check</title><style>{STYLE}</style><main>"
@@ -93,9 +161,24 @@ def render(digest: dict, reviews: dict | None = None, status: str = "", form: bo
         out.append("<ul>" + "".join(f"<li><b>{escape(f['symbol'])}</b>: {escape(f['message'])}</li>"
                                     for f in digest["flags"]) + "</ul>")
     else:
-        out.append("<p>Nothing new was flagged. News and fundamentals are not checked.</p>")
+        out.append("<p>Nothing new was flagged. That does not mean nothing is wrong.</p>")
     reviews = reviews or {}
-    out += [card(n, digest, reviews.get(n["symbol"]), form) for n in digest["names"]]
+    out.append("<p class=muted>Rights issues, dividend cuts, trading halts and news are not detected.</p>")
+    checks, changes = checks or {}, changes or {}
+    out += [card(n, digest, reviews.get(n["symbol"]), form, checks.get(n["symbol"]),
+                 changes.get(n["symbol"], ())) for n in digest["names"]]
+    if digest.get("sources"):
+        out.append("<h2>Sources</h2><table><tr><td class=muted>Source</td><td class=muted>State</td></tr>"
+                   "<tr><td>prices</td><td>Yahoo, or made-up data in demo mode; see the line at the top</td></tr>")
+        for s in digest["sources"]:
+            state = "off" if not s["on"] else (
+                f"last success {s['last_success'] or 'never'}; last failure {s['last_failure'] or 'none'}")
+            if s["failed_now"]:
+                state += f"; failed for {', '.join(s['failed_now'])}"
+            if s["empty_now"]:
+                state += f"; nothing returned for {', '.join(s['empty_now'])}"
+            out.append(f"<tr><td>{s['source']}</td><td>{escape(state)}</td></tr>")
+        out.append("</table>")
     out.append("<h2>How far to trust the 3-month figure</h2><p class=muted>")
     out.append("On 56 funds from 2008 to 2026 it was exceeded about 8% of the time overall, but 43% "
                "of the time in 2008. It is a typical-conditions figure, not a floor. The method was "

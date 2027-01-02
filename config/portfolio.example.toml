@@ -12,6 +12,12 @@ triggers = [
   'GLD drawdown above 20 "is it still a hedge?"',
 ]
 
+# Optional extra facts. Prices are always fetched.
+[sources]
+calendar = true                  # next results and ex-dividend dates
+dividends = true                 # dividend payments
+company = true                   # a few company figures (stocks and REITs)
+
 [cash]
 rate_percent = 2.0               # SAMPLE figure: replace with a rate you can get
 source = "sample figure, not a real quote"
@@ -44,14 +50,18 @@ amount_sgd = 5000
 
 [[holding]]
 symbol = "D05.SI"
+announcements = "https://www.sgx.com/securities/company-announcements"  # replace with the exact page
 name = "DBS"
 reason = "Dividends"
 kind = "stock"
 amount_sgd = 8000
-dates = [{ date = 2027-02-10, label = "results (made-up date)" }]
+# To override a fetched date or add one:
+# dates = [{ date = 2027-02-10, type = "results", label = "results" }]
+# type is results, ex-dividend, rights or other
 
 [[holding]]
 symbol = "O39.SI"
+announcements = "https://www.sgx.com/securities/company-announcements"  # replace with the exact page
 name = "OCBC"
 reason = "Dividends"
 kind = "stock"
@@ -59,13 +69,18 @@ amount_sgd = 5000
 
 [[holding]]
 symbol = "C38U.SI"
+announcements = "https://www.sgx.com/securities/company-announcements"  # replace with the exact page
 name = "CapitaLand Integrated Commercial Trust"
 reason = "Income"
 kind = "reit"
+# REITs only, from the latest report, if you want them shown:
+# gearing = { value = 38.5, date = 2026-09-30 }
+# interest_cover = { value = 3.1, date = 2026-09-30 }
 amount_sgd = 5000
 
 [[holding]]
 symbol = "A17U.SI"
+announcements = "https://www.sgx.com/securities/company-announcements"  # replace with the exact page
 name = "CapitaLand Ascendas REIT"
 reason = "Income, industrial property"
 kind = "reit"

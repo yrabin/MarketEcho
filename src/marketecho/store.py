@@ -17,12 +17,22 @@ CREATE TABLE IF NOT EXISTS flags (
 CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY, recorded_at TEXT NOT NULL, as_of TEXT NOT NULL,
     symbol TEXT NOT NULL, decision TEXT NOT NULL, note TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS checks (
+    id INTEGER PRIMARY KEY, recorded_at TEXT NOT NULL, as_of TEXT NOT NULL,
+    symbol TEXT NOT NULL, view TEXT NOT NULL, note TEXT NOT NULL, link TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS facts (
+    id INTEGER PRIMARY KEY, fetched_at TEXT NOT NULL, symbol TEXT NOT NULL,
+    source TEXT NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS source_runs (
+    id INTEGER PRIMARY KEY, at TEXT NOT NULL, source TEXT NOT NULL,
+    failed TEXT NOT NULL, empty TEXT NOT NULL, succeeded INTEGER NOT NULL);
 """
 TRIGGERS = "".join(
     f"CREATE TRIGGER IF NOT EXISTS {t}_no_{a} BEFORE {a.upper()} ON {t} "
     f"BEGIN SELECT RAISE(ABORT, '{t} is append-only'); END;\n"
-    for t in ("jobs", "states", "flags", "reviews") for a in ("update", "delete"))
+    for t in ("jobs", "states", "flags", "reviews", "checks", "facts", "source_runs") for a in ("update", "delete"))
 DECISIONS = ("keep", "change", "exit", "did nothing")
+VIEWS = ("no concern", "concern", "unsure")
 
 
 def connect(path) -> sqlite3.Connection:
@@ -75,3 +85,20 @@ def reviews(db) -> dict:
     """Latest review per symbol."""
     rows = db.execute("SELECT symbol, decision, note, recorded_at FROM reviews ORDER BY id").fetchall()
     return {r[0]: {"decision": r[1], "note": r[2], "recorded_at": r[3]} for r in rows}
+
+
+def check(db, as_of: str, symbol: str, view: str, note: str, link: str, at: str | None = None):
+    """The user's own view of news and fundamentals. Only the page form writes this."""
+    if view not in VIEWS:
+        raise ValueError(f"view must be one of {VIEWS}")
+    if link and not link.startswith(("http://", "https://")):
+        raise ValueError("link must start with http:// or https://")
+    with db:
+        db.execute("INSERT INTO checks (recorded_at, as_of, symbol, view, note, link) VALUES (?,?,?,?,?,?)",
+                   (at or now(), as_of, symbol, view, note[:500], link[:500]))
+
+
+def checks(db) -> dict:
+    """Latest check per symbol."""
+    rows = db.execute("SELECT symbol, view, note, link, recorded_at FROM checks ORDER BY id").fetchall()
+    return {r[0]: dict(zip(("view", "note", "link", "recorded_at"), r[1:])) for r in rows}

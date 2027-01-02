@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import page, store, weekly
+from . import facts, page, store, weekly
 
 SGT = timezone(timedelta(hours=8))
 RETRY = timedelta(hours=1)
@@ -53,7 +53,10 @@ def current_page(mode: str) -> str:
     digests = sorted((weekly.data_dir(mode) / "weekly" / "digests").glob("*.json"))
     if not digests:
         return f"<!doctype html><title>MarketEcho</title><p>{page.escape(status)} Reload shortly.</p>"
-    return page.render(json.loads(digests[-1].read_text()), store.reviews(db), status, form=True)
+    checks = store.checks(db)
+    changes = {s: facts.since_review(db, s, c["recorded_at"]) for s, c in checks.items()}
+    return page.render(json.loads(digests[-1].read_text()), store.reviews(db), status, form=True,
+                       checks=checks, changes=changes)
 
 
 def handler(mode: str):
@@ -92,8 +95,19 @@ def handler(mode: str):
             length = min(int(self.headers.get("Content-Length") or 0), 4000)
             fields = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode()).items()}
             try:
-                store.review(database(mode), fields["as_of"], fields["symbol"],
-                             fields["decision"], fields.get("note", ""))
+                decision, view = fields.get("decision", ""), fields.get("view", "")
+                as_of, symbol = fields["as_of"], fields["symbol"]
+                note, link = fields.get("note", ""), fields.get("link", "").strip()
+                valid = ((decision or view) and (not decision or decision in store.DECISIONS)
+                         and (not view or view in store.VIEWS)
+                         and (not link or link.startswith(("http://", "https://"))))
+                if not valid:
+                    raise ValueError("nothing valid to record")
+                db = database(mode)
+                if decision:
+                    store.review(db, as_of, symbol, decision, note)
+                if view:
+                    store.check(db, as_of, symbol, view, note, link)
             except (KeyError, ValueError):
                 return self.reply(400, "bad request", "text/plain")
             self.reply(303, headers=[("Location", "/")])
